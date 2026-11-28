@@ -13,8 +13,8 @@ use App\Cataloging\Entity\Catalog\CatalogCatalogEntity;
 use App\Cataloging\Entity\Catalog\CatalogCategoryEntity;
 use App\Cataloging\ServiceInterface\CatalogCatalogTreeReadServiceInterface;
 use App\Cataloging\ServiceInterface\CatalogCategoryLookupServiceInterface;
-use App\Entity\Lead;
-use App\Service\VendorLeadReadServiceInterface;
+use App\Relating\Entity\RelationLeadEntity;
+use App\Relating\Service\RelationVendorLeadReadServiceInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Forms;
 
@@ -22,9 +22,9 @@ final class LeadDisputeFlowTest extends TestCase
 {
     public function testLeadResolverUsesOnlyVendorScopedRelatingResults(): void
     {
-        $lead = new Lead('lead-1');
-        $owner = new class($lead) implements VendorLeadReadServiceInterface {
-            public function __construct(private readonly Lead $lead)
+        $lead = new RelationLeadEntity('lead-1');
+        $owner = new class($lead) implements RelationVendorLeadReadServiceInterface {
+            public function __construct(private readonly RelationLeadEntity $lead)
             {
             }
 
@@ -35,6 +35,10 @@ final class LeadDisputeFlowTest extends TestCase
         };
         $resolver = new LeadSubjectResolver($owner);
 
+        self::assertEquals([new LeadSubject('lead-1', 'captured', 0)], $resolver->listForActor(' actor-1 '));
+        self::assertSame([], $resolver->listForActor(' '));
+        self::assertNull($resolver->resolve('actor-1', ' '));
+        self::assertNull($resolver->resolve('actor-1', 'other-lead'));
         self::assertCount(1, $resolver->listForActor('actor-1'));
         self::assertSame([], $resolver->listForActor('actor-2'));
         self::assertNotNull($resolver->resolve('actor-1', 'lead-1'));
